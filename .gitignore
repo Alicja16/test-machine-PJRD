@@ -1,0 +1,7 @@
+/.vs
+/.vscode
+/.venv
+/results
+/to_test
+/__pycache__
+/data_examples

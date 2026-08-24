@@ -1,0 +1,5 @@
+matplotlib
+pillow
+pytest
+pandas
+numpy
