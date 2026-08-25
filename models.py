@@ -97,10 +97,12 @@ class Test_Job():
 
     test_dir: Path
     output_file: Path
-    recon_file: Path
     log_file: Path
-
     command: tuple[str, ...]
+    
+    recon_file: Path | None = None
+    
+    
 
 
 

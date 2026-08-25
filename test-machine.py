@@ -4,7 +4,7 @@ from models import FILE_PARAMS_MAP, JPEG_PARAMS_MAP, Test_Job
 import subprocess
 
 
-TO_TEST_DIR = Path("to_test")
+TO_TEST_DIR = Path("data_examples")
 RESULTS_DIR = Path("results")
 
 
@@ -71,16 +71,16 @@ for file in TO_TEST_DIR.iterdir():
 
                     test_dir.mkdir(parents=True, exist_ok=True)
 
-                    if file_ext == "yuv":
-                        output_file = test_dir / f"output_{codec.name}_{chroma_sub}_Q{quality}.mjpeg"
-                    else:
-                        output_file = test_dir / f"output_{codec.name}_{chroma_sub}_Q{quality}.jpeg"
-                    recon_file = test_dir / f"recon_{codec.name}_{chroma_sub}_Q{quality}.{file_ext}"
+                    # if file_ext == "yuv":
+                    output_file = test_dir / f"output_{codec.name}_{chroma_sub}_Q{quality}.mjpeg"
+                    # else:
+                        # output_file = test_dir / f"output_{codec.name}_{chroma_sub}_Q{quality}.jpeg"
+                    # recon_file = test_dir / f"recon_{codec.name}_{chroma_sub}_Q{quality}.{file_ext}"
                     log_file = test_dir / f"log_{codec.name}_{chroma_sub}_Q{quality}.txt"
 
                     output_args = [
                         "-o", str(output_file),
-                        "-r", str(recon_file)
+                        # "-r", str(recon_file)
                     ]
 
                     command = [
@@ -100,7 +100,7 @@ for file in TO_TEST_DIR.iterdir():
 
                         test_dir=test_dir,
                         output_file=output_file,
-                        recon_file=recon_file,
+                        # recon_file=recon_file,
                         log_file=log_file,
 
                         command=tuple(command),

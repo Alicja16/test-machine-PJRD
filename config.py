@@ -1,13 +1,17 @@
 from pathlib import Path
 from models import File_params, PJRD_Encoders, JPEG_params
 
-QUALITIES = [2, 50, 60, 80, 85, 90]
+QUALITIES = [20, 50, 60, 70, 80, 90]
+
+# [2, 50, 60, 80, 85, 90]
+
+TO_TEST_DIR = Path("data_examples")
 
 CODECS = [
     PJRD_Encoders(
         name = "Base",
         path = Path("encoders") / "base" / "PJRD-BASE.exe",
-        chroma_sub = ["444", "422", "420"]
+        chroma_sub = ["444"]#, "422", "420"]
         ),
 
     PJRD_Encoders(
@@ -20,27 +24,149 @@ CODECS = [
 
 FILES = {
     "baboon.png": File_params(
-    InputFile=Path("to_test") / "baboon.png",
-    FileFormat="PNG",
-    PictureSize="512x512",
-    PictureWidth=512,
-    PictureHeight=512
+        InputFile=TO_TEST_DIR / "baboon.png",
+        FileFormat="PNG",
+        PictureSize="512x512",
+        PictureWidth=512,
+        PictureHeight=512,
     ),
 
-    # "ParkScene_1920x1080_24_8bps_cf444_bt709.yuv": File_params(
-    # InputFile=Path("to_test") / "ParkScene_1920x1080_24_8bps_cf444_bt709.yuv",
-    # FileFormat="RAW",
-    # PictureSize="1920x1080",
-    # PictureWidth=1920,
-    # PictureHeight=1080,
-    # FrameRate=24,
+    "BirdsInCage_1920x1080_60_8bit_444.rgb": File_params(
+        InputFile=Path(TO_TEST_DIR) / "BirdsInCage_1920x1080_60_8bit_444.rgb",
+        FileFormat="RAW",
+        PictureSize="1920x1080",
+        PictureWidth=1920,
+        PictureHeight=1080,
+        FrameRate=60,
+        PictureType="RGB",
+        BitDepth=8,
+        ChromaFormat="444",
+        StartFrame=0,
+        # NumberOfFrames=1,
+    ),
 
-    # PictureType=None,
-    # BitDepth=8,
-    # ChromaFormat="444",
+    "DucksAndLegs_1920x1080_60_8bit_444.rgb": File_params(
+        InputFile=Path(TO_TEST_DIR) / "DucksAndLegs_1920x1080_60_8bit_444.rgb",
+        FileFormat="RAW",
+        PictureSize="1920x1080",
+        PictureWidth=1920,
+        PictureHeight=1080,
+        FrameRate=60,
+        PictureType="RGB",
+        BitDepth=8,
+        ChromaFormat="444",
+        StartFrame=0,
+        # NumberOfFrames=1,
+    ),
 
-    # StartFrame=0,
-    # NumberOfFrames=-1,
+    "EBULupoCandlelight_1920x1080_50fps_8bps.rgb": File_params(
+        InputFile=Path(TO_TEST_DIR) / "EBULupoCandlelight_1920x1080_50fps_8bps.rgb",
+        FileFormat="RAW",
+        PictureSize="1920x1080",
+        PictureWidth=1920,
+        PictureHeight=1080,
+        FrameRate=50,
+        PictureType="RGB",
+        BitDepth=8,
+        ChromaFormat="444",
+        StartFrame=0,
+        # NumberOfFrames=1,
+    ),
+
+    "EBURainFruits_1920x1080_50_8bit_444.rgb": File_params(
+        InputFile=Path(TO_TEST_DIR) / "EBURainFruits_1920x1080_50_8bit_444.rgb",
+        FileFormat="RAW",
+        PictureSize="1920x1080",
+        PictureWidth=1920,
+        PictureHeight=1080,
+        FrameRate=50,
+        PictureType="RGB",
+        BitDepth=8,
+        ChromaFormat="444",
+        StartFrame=0,
+        # NumberOfFrames=1,
+    ),
+
+    "Kimono1_1920x1080_24_8bit_444.rgb": File_params(
+        InputFile=Path(TO_TEST_DIR) / "Kimono1_1920x1080_24_8bit_444.rgb",
+        FileFormat="RAW",
+        PictureSize="1920x1080",
+        PictureWidth=1920,
+        PictureHeight=1080,
+        FrameRate=24,
+        PictureType="RGB",
+        BitDepth=8,
+        ChromaFormat="444",
+        StartFrame=0,
+        # NumberOfFrames=1,
+    ),
+
+    "OldTownCross_1920x1080_50_8bit_444.rgb": File_params(
+        InputFile=Path(TO_TEST_DIR) / "OldTownCross_1920x1080_50_8bit_444.rgb",
+        FileFormat="RAW",
+        PictureSize="1920x1080",
+        PictureWidth=1920,
+        PictureHeight=1080,
+        FrameRate=50,
+        PictureType="RGB",
+        BitDepth=8,
+        ChromaFormat="444",
+        StartFrame=0,
+        # NumberOfFrames=1,
+    ),
+
+    "ParkScene_1920x1080_24_8bit_444.rgb": File_params(
+        InputFile=Path(TO_TEST_DIR) / "ParkScene_1920x1080_24_8bit_444.rgb",
+        FileFormat="RAW",
+        PictureSize="1920x1080",
+        PictureWidth=1920,
+        PictureHeight=1080,
+        FrameRate=24,
+        PictureType="RGB",
+        BitDepth=8,
+        ChromaFormat="444",
+        StartFrame=0,
+        # NumberOfFrames=1,
+    ),
+
+    "VenueVu_1920x1080_30_8bit_444.rgb": File_params(
+        InputFile=Path(TO_TEST_DIR) / "VenueVu_1920x1080_30_8bit_444.rgb",
+        FileFormat="RAW",
+        PictureSize="1920x1080",
+        PictureWidth=1920,
+        PictureHeight=1080,
+        FrameRate=30,
+        PictureType="RGB",
+        BitDepth=8,
+        ChromaFormat="444",
+        StartFrame=0,
+        # NumberOfFrames=1,
+    ),
+
+    "ParkScene_1920x1080_24_8bps_cf444_bt709.yuv": File_params(
+        InputFile=Path(TO_TEST_DIR) / "ParkScene_1920x1080_24_8bps_cf444_bt709.yuv",
+        FileFormat="RAW",
+        PictureSize="1920x1080",
+        PictureWidth=1920,
+        PictureHeight=1080,
+        FrameRate=24,
+        PictureType=None,
+        StartFrame=0,
+        # NumberOfFrames=1,
+    )
+
+    # "ParkScene_1920x1080_24_8bps_cf422_bt709.yuv": File_params(
+    #     InputFile=Path(TO_TEST_DIR) / "ParkScene_1920x1080_24_8bps_cf422_bt709.yuv",
+    #     FileFormat="RAW",
+    #     PictureSize="1920x1080",
+    #     PictureWidth=1920,
+    #     PictureHeight=1080,
+    #     FrameRate=24,
+    #     PictureType=None,
+    #     BitDepth=8,
+    #     ChromaFormat="422",
+    #     StartFrame=0,
+    #     NumberOfFrames=1,
     # )
 }
 
