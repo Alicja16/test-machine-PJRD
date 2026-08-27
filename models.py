@@ -81,6 +81,7 @@ class PJRD_Encoders():
     name : str
     path : Path
     chroma_sub : list[str]
+    lambda_est_mode: str | None = None
 
     def show_info(self):
         print(f"Codec: {self.name}")

@@ -1,5 +1,5 @@
 from pathlib import Path
-from config import FILES, CODECS, QUALITIES, JPEG_PARAMS
+from config import FILES, CODECS, QUALITIES, JPEG_PARAMS, FILES_TO_TEST
 from models import FILE_PARAMS_MAP, JPEG_PARAMS_MAP, Test_Job
 import subprocess
 
@@ -52,7 +52,12 @@ jobs = []
 # MAIN LOOP
 # -----------------------------------------------------------------------------------------
 
-for file in TO_TEST_DIR.iterdir():
+files = [
+    TO_TEST_DIR / file_name
+    for file_name in FILES_TO_TEST
+]
+
+for file in files:
     if file.is_file():
         params = FILES[file.name]
         file_args = params_to_args(params, FILE_PARAMS_MAP)
@@ -62,6 +67,11 @@ for file in TO_TEST_DIR.iterdir():
 
         for codec in CODECS:
             codec.show_info()
+            codec_args = []
+
+            if codec.lambda_est_mode is not None:
+                codec_args.extend(["-lem", codec.lambda_est_mode])
+
             for chroma_sub in codec.chroma_sub:
                 for quality in QUALITIES:
                     quality_args = ["-q", str(quality)]
@@ -90,6 +100,7 @@ for file in TO_TEST_DIR.iterdir():
                         *chroma_args,
                         *quality_args,
                         *jpeg_args,
+                        *codec_args,
                     ]
 
                     job = Test_Job(
@@ -118,6 +129,7 @@ print(f"\nWygenerowano zleceń: {len(jobs)}")
 
 for job in jobs:
     return_code = run_job(job)
+    print(job.command)
     print(f"PJRD zakończył się kodem: {return_code}")
 
 # return_code = run_job(jobs[0])
