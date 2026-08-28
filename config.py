@@ -23,11 +23,11 @@ FILES_TO_TEST = [
 
 
 CODECS = [
-    # PJRD_Encoders(
-    #     name = "Base",
-    #     path = Path("encoders") / "base" / "PJRD-BASE.exe",
-    #     chroma_sub = ["444"]#, "422", "420"]
-    #     ),
+    PJRD_Encoders(
+        name = "Base",
+        path = Path("encoders") / "base" / "PJRD-BASE.exe",
+        chroma_sub = ["444", "422", "420"]
+        ),
 
     # PJRD_Encoders(
     #         name = "RGB",
@@ -42,9 +42,9 @@ CODECS = [
     #     lambda_est_mode="Exhaustive"
     #     )
     PJRD_Encoders(
-        name = "RGB-lambda-3",
-        path = Path("encoders") / "rgb" / "PJRD-RGB-lambda-3.exe",
-        chroma_sub = ["444"],
+        name = "RGB-444-422-420",
+        path = Path("encoders") / "rgb" / "PJRD-RGB-444-422-420.exe",
+        chroma_sub = ["444", "422", "420"],
         lambda_est_mode="Exhaustive"
         )
 ]
