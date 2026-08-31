@@ -15,11 +15,11 @@ FILES_TO_TEST = [
     "BirdsInCage_1920x1080_60_8bit_444.rgb",
     "DucksAndLegs_1920x1080_60_8bit_444.rgb",
     "EBULupoCandlelight_1920x1080_50fps_8bps.rgb",
-    "EBURainFruits_1920x1080_50_8bit_444.rgb",
-    "Kimono1_1920x1080_24_8bit_444.rgb",
-    "OldTownCross_1920x1080_50_8bit_444.rgb",
-    "ParkScene_1920x1080_24_8bit_444.rgb",
-    "VenueVu_1920x1080_30_8bit_444.rgb",
+    # "EBURainFruits_1920x1080_50_8bit_444.rgb",
+    # "Kimono1_1920x1080_24_8bit_444.rgb",
+    # "OldTownCross_1920x1080_50_8bit_444.rgb",
+    # "ParkScene_1920x1080_24_8bit_444.rgb",
+    # "VenueVu_1920x1080_30_8bit_444.rgb",
 ]
 
 
@@ -28,7 +28,7 @@ CODECS = [
     # PJRD_Encoders(
     #     name = "Base",
     #     path = Path("encoders") / "base" / "PJRD-BASE.exe",
-    #     chroma_sub = ["444", "422", "420"]
+    #     chroma_sub = ["420"]
     #     ),
 
     # PJRD_Encoders(
@@ -44,9 +44,9 @@ CODECS = [
     #     lambda_est_mode="Exhaustive"
     #     )
     PJRD_Encoders(
-        name = "RGB-444-422-420-lambda",
-        path = Path("encoders") / "rgb" / "PJRD-RGB-444-422-420-lambda.exe",
-        chroma_sub = ["444", "422", "420"],
+        name = "PJRD-RGB-v1",
+        path = Path("encoders") / "rgb" / "PJRD-RGB-v1.exe",
+        chroma_sub = ["420"],
         lambda_est_mode="Exhaustive"
         ),
 ]
