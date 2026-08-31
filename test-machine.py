@@ -81,10 +81,10 @@ for file in files:
 
                     test_dir.mkdir(parents=True, exist_ok=True)
 
-                    # if file_ext == "yuv":
-                    output_file = test_dir / f"output_{codec.name}_{chroma_sub}_Q{quality}.mjpeg"
-                    # else:
-                        # output_file = test_dir / f"output_{codec.name}_{chroma_sub}_Q{quality}.jpeg"
+                    if file_ext == "rgb":
+                        output_file = test_dir / f"output_{codec.name}_{chroma_sub}_Q{quality}.mjpeg"
+                    else:
+                        output_file = test_dir / f"output_{codec.name}_{chroma_sub}_Q{quality}.jpeg"
                     # recon_file = test_dir / f"recon_{codec.name}_{chroma_sub}_Q{quality}.{file_ext}"
                     log_file = test_dir / f"log_{codec.name}_{chroma_sub}_Q{quality}.txt"
 
