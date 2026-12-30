@@ -66,15 +66,18 @@ def export_excel(folder, data, bd, ref):
     names = sorted(data.sequence.unique())
     if len(names) != 8:
         raise ValueError("Szablon wymaga ośmiu sekwencji.")
-    if data.frames.nunique() != 1 or data.start_frame.nunique() != 1:
+    if data.start_frame.nunique() != 1:
         raise ValueError("Sekwencje mają różne zakresy klatek.")
     start = int(data.start_frame.iloc[0])
     stop = start + int(data.frames.iloc[0]) - 1
+    caption = f"Klatki {start}–{stop} każdej sekwencji"
+    if data.frames.nunique() > 1:
+        caption = f"Start {start}, liczby klatek w arkuszu Pomiary"
     qs = ", ".join(map(str, sorted(data.quality.unique())))
     for index, (encoder, group) in enumerate(bd.groupby("encoder"), 1):
         summary = {
             "B2": f"PJRD    {encoder} względem {ref}",
-            "B5": f"Klatki {start}–{stop} każdej sekwencji. Q = {qs}. Każda sekwencja ma tę samą wagę.",
+            "B5": f"{caption}. Q = {qs}. Każda sekwencja ma tę samą wagę.",
         }
         lookup = group.set_index(["sequence", "cf"])
         for i, name in enumerate(names, 9):
@@ -136,9 +139,9 @@ def generate_reports(folder, channels=False, excel=True):
     folder = Path(folder).resolve()
     print(f"Katalog raportów: {folder}")
     data, bd, ref = load(folder)
-    if data.frames.nunique()!=1:
-        raise ValueError("Różne liczby klatek na punkt")
     frames = data.frames.iloc[0]
+    if data.frames.nunique() > 1:
+        frames = f"{data.frames.min()}–{data.frames.max()} (wg sekwencji)"
     qs = ", ".join(map(str, sorted(data.quality.unique())))
     sets = {"RGB": bd}
     if channels:

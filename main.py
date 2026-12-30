@@ -31,13 +31,14 @@ def options():
 
 def prepare(root, pilot, preview):
     """Sprawdź dane i zbuduj listę komend bez zapisywania wyników."""
-    runner.validate_config()
     jobs = runner.build_jobs(root, pilot)
     folders = {job.test_dir.resolve() for job in jobs}
     if len(folders) != len(jobs) or any(root not in p.parents for p in folders):
         raise ValueError("Kolizja katalogów lub ścieżka poza katalogiem serii.")
-    print(f"Zadania: {len(jobs)}, łącznie klatek: {len(jobs) * cfg.NUMBER_OF_FRAMES}")
+    print(f"Zadania: {len(jobs)}, łącznie klatek: {sum(job.frames for job in jobs)}")
     if preview:
+        for name, count in {job.file_name: job.frames for job in jobs}.items():
+            print(f"{name}: {count} klatek")
         for job in jobs[:len(cfg.ENCODERS)]:
             print(subprocess.list2cmdline(job.command))
         print("Tylko plan. Nie uruchomiono kodowania.")

@@ -10,12 +10,13 @@ QUALITIES = [70, 75, 80, 85]
 CHROMA_FORMATS = ["444", "422", "420"]
 WIDTH, HEIGHT = 1920, 1080
 START_FRAME = 0
-NUMBER_OF_FRAMES = 3
+NUMBER_OF_FRAMES = None
 
 REFERENCE_ENCODER = "BASE"
 ENCODERS = {
     "BASE": ENCODERS_DIR / "base" / "PJRD-BASE.exe",
-    "RGB-v1": ENCODERS_DIR / "rgb" / "PJRD-RGB-v1.exe",
+    #"RGB-v1": ENCODERS_DIR / "rgb" / "PJRD-RGB-v1.exe",
+    "RGB-4adfc71": ENCODERS_DIR / "rgb" / "PJRD-RGB-4adfc71.exe",
 }
 
 # Kolejność flag zachowujemy dla zgodności z zapisanymi seriami.

@@ -18,7 +18,7 @@ python -m pip check
 python -m pytest -q tests
 ```
 
-Git pobiera dwa pliki EXE, moduł metryk i szablon Excel. Katalog danych utwórz w głównym folderze repozytorium.
+Git pobiera pliki EXE (aktywne BASE i RGB-4adfc71, archiwalny RGB-v1), moduł metryk i szablon Excel. Katalog danych utwórz w głównym folderze repozytorium.
 
 ```powershell
 New-Item -ItemType Directory -Force .\data_examples
@@ -27,7 +27,7 @@ Możesz również wskazać istniejący katalog przez `DATA_DIR` w `config.py`.
 
 ### Sprawdzenie zgodności
 
-Dla konfiguracji kontrolnej plan obejmuje 192 zadania i 576 kodowań klatek. Pilot wykonuje dwa zadania po trzy klatki i zapisuje dwa wiersze w `summary_rgb.csv`. Jeden poziom Q wystarcza do sprawdzenia działania koderów. Obliczenia BD wymagają w tym projekcie czterech punktów.
+Skopiuj osiem plików RGB do katalogu danych. Wykonaj `python main.py --plan`, a potem `python main.py --pilot`. Przy dwóch koderach, czterech Q i trzech formatach chromy pełny zestaw 3680 klatek daje 192 zadania i 88 320 kodowań klatek. Przy limicie trzech klatek na zadanie plan obejmuje 576 kodowań klatek. Pilot wykonuje dwa zadania po trzy klatki i zapisuje dwa wiersze w `summary_rgb.csv`. Jeden poziom Q wystarcza do sprawdzenia działania koderów. Obliczenia BD wymagają w tym projekcie czterech punktów.
 
 ## Konfiguracja eksperymentu
 
@@ -38,12 +38,12 @@ Ustawienia zmieniaj w `config.py`. Oba kodery dostają wspólne parametry wejśc
 | `REFERENCE_ENCODER` | `"BASE"` | Punkt odniesienia dla wszystkich wariantów |
 | `SELECTED_SEQUENCES` | `list(SEQUENCES)` | Wszystkie osiem sekwencji lub np. `["Kimono1", "ParkScene"]` |
 | `WIDTH`, `HEIGHT` | 1920, 1080 | Surowe RGB 8-bit, trzy bajty na piksel |
-| `START_FRAME`, `NUMBER_OF_FRAMES` | 0, 3 | Pierwsza klatka i liczba klatek na punkt RD |
+| `START_FRAME`, `NUMBER_OF_FRAMES` | 0, `None` | Początek i liczba klatek. Przy `None` PJRD czyta do końca pliku bez opcji `-nf`. |
 | `QUALITIES` | 70, 75, 80, 85 | Cztery różne wartości Q |
 | `CHROMA_FORMATS` | 444, 422, 420 | Próbkowanie chromy w kodowanym JPEG |
 | `JPEG_OPTIONS` | `-cp 1`, `-v 4` | PSNR i logi każdej klatki wymagane przez parser |
 
-Trzy pierwsze klatki to próba techniczna. Dla dłuższego pomiaru dobierz zakres dostępny w każdej wybranej sekwencji. Sprawdź też układ próbek i FPS. Sam rozmiar pliku nie potwierdza kolejności kanałów.
+Ustaw `NUMBER_OF_FRAMES = 3` dla krótkiej próby wszystkich kombinacji. Przy `None` uruchomienie `python main.py` koduje wszystkie dostępne klatki od START_FRAME. Dla dłuższego pomiaru dobierz zakres dostępny w każdej wybranej sekwencji. Sprawdź też układ próbek i FPS. Sam rozmiar pliku nie potwierdza kolejności kanałów.
 
 ### Dodawanie nowego wariantu kodera
 
@@ -52,7 +52,7 @@ Umieść nowy plik EXE w `encoders/rgb/`. Dodaj do słownika `ENCODERS` osobny w
 ```python
 "RGB-v2": ENCODERS_DIR / "rgb" / "PJRD-RGB-v2.exe",
 ```
-Jeżeli dana kompilacja ignoruje `-lem`, wartość tej flagi nie identyfikuje faktycznie używanego algorytmu. Dla 8 sekwencji, 3 formatów, 4 Q i 3 koderów powstaje 288 zadań. Każdy wariant jest porównywany z BASE.
+Wariant RGB-4adfc71 przyjmuje opcje `-oqc`, `-lem`, `-imp` i `-dcm` dla zachowania zgodności z BASE. Ich wartości nie zmieniają algorytmu RGB. Dla 8 sekwencji, 3 formatów, 4 Q i 3 koderów powstaje 288 zadań. Każdy wariant jest porównywany z BASE.
 
 ## Uruchamianie i wznawianie
 
@@ -73,7 +73,7 @@ $series = ".\results\series_20261230_174023_420309"
 | `python main.py --from-csv $series` | Generuje raporty z gotowych CSV bez uruchamiania koderów |
 
 - `--rgb-only` pomija dodatkowe zestawienia kanałów.
-- `--no-excel` pomija eksport skoroszytu. Szablon wymaga dokładnie ośmiu sekwencji z takim samym zakresem klatek.
+- `--no-excel` pomija eksport skoroszytu. Szablon wymaga dokładnie ośmiu sekwencji z tym samym początkiem. Długości sekwencji mogą się różnić. Każda sekwencja ma tę samą wagę w średniej BD.
 - `--discard-mjpeg` usuwa nowo utworzone strumienie po weryfikacji. Pomiń tę opcję, jeśli planujesz później dekodować wyniki.
 
 Zamknij otwarte raporty przed regeneracją. Pliki w wybranym katalogu mogą zostać nadpisane. Przy `--from-csv` potrzebne są `summary_rgb.csv` i `bd_rgb.csv`, a dla raportów kanałowych również `bd_results.csv`.
@@ -135,4 +135,4 @@ Wynik zależy od precyzji wartości wypisanych w logu. PSNR pojedynczych kanał�
 | `templates/PJRD_RGB.xlsx` | Szablon skoroszytu |
 | `tests/test_pipeline.py` | Testy obliczeń, logów i wykrywania zmodyfikowanych wyników |
 
-Testy jednostkowe korzystają z danych syntetycznych. Pilot sprawdza współpracę z rzeczywistymi plikami EXE. Pełna seria kontrolna sprawdza także obliczenia BD i eksport raportów.
+Testy jednostkowe korzystają z danych syntetycznych. Na Windows test integracyjny uruchamia aktywne EXE na czterech wygenerowanych klatkach i porównuje wynik RGB-4adfc71 z flagami zgodności oraz bez nich. Pilot sprawdza współpracę z rzeczywistymi plikami EXE. Pełna seria kontrolna sprawdza także obliczenia BD i eksport raportów.

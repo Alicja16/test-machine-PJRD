@@ -23,6 +23,7 @@ class Job:
     output_file: Path
     log_file: Path
     command: tuple[str, ...]
+    frames: int
 
 
 def validate_config():
@@ -40,19 +41,27 @@ def validate_config():
     for path in cfg.ENCODERS.values():
         if not path.is_file():
             raise FileNotFoundError(path)
-    if min(cfg.WIDTH, cfg.HEIGHT, cfg.NUMBER_OF_FRAMES) < 1 or cfg.START_FRAME < 0:
+    count = cfg.NUMBER_OF_FRAMES
+    if count is not None and (type(count) is not int or count < 1):
+        raise ValueError("NUMBER_OF_FRAMES musi być dodatnią liczbą całkowitą lub None.")
+    if min(cfg.WIDTH, cfg.HEIGHT) < 1 or cfg.START_FRAME < 0:
         raise ValueError("Sprawdź wymiary i zakres klatek.")
+    counts = {}
     for name in cfg.SELECTED_SEQUENCES:
         filename, fps = cfg.SEQUENCES[name]
         path = cfg.DATA_DIR / filename
         if not path.is_file():
             raise FileNotFoundError(path)
         available, rest = divmod(path.stat().st_size, cfg.WIDTH * cfg.HEIGHT * 3)
-        if rest or fps <= 0 or cfg.START_FRAME + cfg.NUMBER_OF_FRAMES > available:
+        remaining = available - cfg.START_FRAME
+        if rest or fps <= 0 or remaining < 1 or (count is not None and count > remaining):
             raise ValueError(f"{name}: sprawdź format, FPS i zakres klatek. Dostępne: {available}")
+        counts[name] = remaining if count is None else count
+    return counts
 
 
 def build_jobs(root: Path, pilot: bool) -> list[Job]:
+    counts = validate_config()
     names, formats, qualities = cfg.SELECTED_SEQUENCES, cfg.CHROMA_FORMATS, cfg.QUALITIES
     if pilot:
         names, formats, qualities = names[:1], formats[:1], qualities[:1]
@@ -65,15 +74,18 @@ def build_jobs(root: Path, pilot: bool) -> list[Job]:
     jobs = []
     for name, cf, q, codec in product(names, formats, qualities, cfg.ENCODERS):
         filename, fps = cfg.SEQUENCES[name]
+        count = min(3, counts[name]) if pilot else counts[name]
+        # PJRD czyta do końca przy pominięciu -nf. Liczba z rozmiaru RAW służy do kontroli.
+        limit = ("-nf", str(count)) if pilot or cfg.NUMBER_OF_FRAMES is not None else ()
         folder = root / Path(filename).stem / codec / cf / f"Q{q}"
         output = folder / "out.mjpeg"
         command = (
             str(cfg.ENCODERS[codec]), "-i", str(cfg.DATA_DIR / filename),
             "-ff", "RAW", "-ps", f"{cfg.WIDTH}x{cfg.HEIGHT}", "-pt", "RGB", "-bd", "8",
-            "-sf", str(cfg.START_FRAME), "-nf", str(cfg.NUMBER_OF_FRAMES), "-fr", str(fps),
+            "-sf", str(cfg.START_FRAME), *limit, "-fr", str(fps),
             "-o", str(output), "-cf", cf, "-q", str(q), *options,
         )
-        jobs.append(Job(filename, codec, cf, q, folder, output, folder / "log.txt", command))
+        jobs.append(Job(filename, codec, cf, q, folder, output, folder / "log.txt", command, count))
     return jobs
 
 
@@ -151,7 +163,7 @@ def run_job(job: Job, digest: str, discard: bool = False) -> bool:
         "sequence": job.file_name, "encoder": job.codec_name,
         "reference": cfg.REFERENCE_ENCODER, "sha256": digest,
         "cf": job.chroma_sub, "quality": job.quality,
-        "frames_requested": cfg.NUMBER_OF_FRAMES,
+        "frames_requested": job.frames,
         "command": job.command, "return_code": process.returncode,
         "elapsed_seconds": seconds, "output_bytes": size,
         "process_ok": process.returncode == 0 and size > 0,
