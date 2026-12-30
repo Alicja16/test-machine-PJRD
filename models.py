@@ -1,139 +1,112 @@
-from dataclasses import dataclass
+"""Modele maszyny testowej PJRD. Wymagany Python 3.10 lub nowszy."""
+from dataclasses import dataclass, fields
 from pathlib import Path
 
-@dataclass(frozen=True)
-class File_params:
-    InputFile: Path
-    FileFormat: str
-    PictureSize: str
-    PictureWidth: int
-    PictureHeight: int
-
-    FrameRate: int | None = None
-    PictureFormat: str | None = None
-    PictureType: str | None = None
-    BitDepth: int | None = None
-    ChromaFormat: str | None = None
-    StartFrame: int | None = None
-    NumberOfFrames: int | None = None
-    
-
-    def show_info(self):
-        print(f"InputFile: {self.InputFile}")
-        print(f"FileFormat: {self.FileFormat}")
-        print(f"PictureSize: {self.PictureSize}")
-        print(f"PictureWidth: {self.PictureWidth}")
-        print(f"PictureHeight: {self.PictureHeight}")
-        print(f"PictureFormat: {self.PictureFormat}")
-        print(f"PictureType: {self.PictureType}")
-        print(f"BitDepth: {self.BitDepth}")
-        print(f"ChromaFormat: {self.ChromaFormat}")
-        print(f"StartFrame: {self.StartFrame}")
-        print(f"NumberOfFrames: {self.NumberOfFrames}")
-        print(f"FrameRate: {self.FrameRate}")
-        print("\n\n")
-
+class ShowInfo:
+    """Wspólne wyświetlanie pól klas danych."""
+    def show_info(self) -> None:
+        for field in fields(self):
+            print(f"{field.name}: {getattr(self, field.name)}")
+        print()
 
 
 @dataclass(frozen=True)
-class JPEG_params():
-    OptQuantCoeffs : bool
-    ProcessZeroCoeffs : bool
-    OptEntropyTables : bool
-    VerboseLevel : int
+class FileParams(ShowInfo):
+    """Parametry obrazu lub sekwencji wejściowej."""
 
-    QuantTabLayout : str | None = None
-    RestartInterval : int | None = None
-    NumOptPassesBlock : int | None = None
-    NumOptPassesPic : int | None = None
-    LambdaEstMode : str | None = None
-    DistCalkMode : str | None = None
-    CalkPSNR : bool | None = None
-    
+    input_file: Path
+    file_format: str
+    picture_width: int
+    picture_height: int
+    frame_rate: int | None = None
+    picture_format: str | None = None
+    picture_type: str | None = None
+    bit_depth: int | None = None
+    chroma_format: str | None = None
+    start_frame: int | None = None
+    number_of_frames: int | None = None
 
-    # Value 	Behavior
-    # 0 	final (average) metric values only
-    # 1 	0 + configuration
-    # 2 	1 + argc/argv
-    # 3 	2 + time measurement
-    # 4 	3 + per frame info + detailed time measurements
-    # 5 	4 + build info
-    # 6 	5 + optimization-related debug info
-
-    def show_info(self):
-        print(f"QuantTabLayout {self.QuantTabLayout}")
-        print(f"ProcessZeroCoeffs {self.ProcessZeroCoeffs}")
-        print(f"RestartInterval {self.RestartInterval}")
-        print(f"OptQuantCoeffs {self.OptQuantCoeffs}")
-        print(f"OptEntropyTables {self.OptEntropyTables}")
-        print(f"NumOptPassesBlock {self.NumOptPassesBlock}")
-        print(f"NumOptPassesPic {self.NumOptPassesPic}")
-        print(f"LambdaEstMode {self.LambdaEstMode}")
-        print(f"DistCalkMode {self.DistCalkMode}")
-        print(f"CalkPSNR {self.CalkPSNR}")
-        print(f"VerboseLevel {self.VerboseLevel}")
-        print("\n\n")
-
+    @property
+    def picture_size(self) -> str:
+        return f"{self.picture_width}x{self.picture_height}"
 
 
 @dataclass(frozen=True)
-class PJRD_Encoders():
-    name : str
-    path : Path
-    chroma_sub : list[str]
+class JPEGParams(ShowInfo):
+    """Wspólne opcje PJRD. Wartość None oznacza pominięcie argumentu."""
+
+    opt_quant_coeffs: bool
+    process_zero_coeffs: bool
+    opt_entropy_tables: bool
+    verbose_level: int
+    quant_tab_layout: str | None = None
+    restart_interval: int | None = None
+    num_opt_passes_block: int | None = None
+    num_opt_passes_pic: int | None = None
     lambda_est_mode: str | None = None
+    dist_calc_mode: str | None = None
+    calc_psnr: bool | None = None
 
-    def show_info(self):
-        print(f"Codec: {self.name}")
-        print(f"Path: {self.path}")
-        print(f"Chroma sub: {self.chroma_sub}")
-        print("\n\n")
 
 @dataclass(frozen=True)
-class Test_Job():
+class PJRDEncoder(ShowInfo):
+    """Jedna kompilacja Release. Nazwa identyfikuje wariant w raportach."""
+    name: str
+    path: Path
+
+
+@dataclass(frozen=True)
+class TestJob(ShowInfo):
+    """Jedno wywołanie kodera dla danego pliku, formatu chromy i Q."""
     file_name: str
     codec_name: str
     chroma_sub: str
     quality: int
-
     test_dir: Path
     output_file: Path
     log_file: Path
     command: tuple[str, ...]
-    
     recon_file: Path | None = None
-    
-    
 
 
+@dataclass(frozen=True)
+class TestResult(ShowInfo):
+    """Wynik zadania. Brak pomiaru zapisujemy jako None, również po błędzie."""
+    job: TestJob
+    return_code: int
+    encoder_sha256: str | None = None
+    frames_encoded: int | None = None
+    total_bits: int | None = None
+    psnr_rgb_db: float | None = None
+    encoding_time_s: float | None = None
+    error: str | None = None
 
-# ----------------------------------------------------------------------------
-# MAPS 
-# ----------------------------------------------------------------------------
 
+# Mapy używane przez params_to_args(). Zachowujemy dotychczasowe flagi PJRD.
+# -cf i -q są dodawane przy budowaniu konkretnego zadania.
 FILE_PARAMS_MAP = {
-    "-i": "InputFile",
-    "-ff": "FileFormat",
-    "-ps": "PictureSize",
-    "-pw": "PictureWidth",
-    "-ph": "PictureHeight",
-    "-pt": "PictureType",
-    "-bd": "BitDepth",
-    "-sf": "StartFrame",
-    "-nf": "NumberOfFrames",
-    "-fr": "FrameRate"
+    "-i": "input_file",
+    "-ff": "file_format",
+    "-ps": "picture_size",
+    "-pw": "picture_width",
+    "-ph": "picture_height",
+    "-pt": "picture_type",
+    "-bd": "bit_depth",
+    "-sf": "start_frame",
+    "-nf": "number_of_frames",
+    "-fr": "frame_rate",
 }
 
 JPEG_PARAMS_MAP = {
-    "-qtl": "QuantTabLayout",
-    "-ri": "RestartInterval",
-    "-oqc": "OptQuantCoeffs",
-    "-pzc": "ProcessZeroCoeffs",
-    "-oet": "OptEntropyTables",
-    "-npb": "NumOptPassesBlock",
-    "-npp": "NumOptPassesPic",
-    "-lem": "LambdaEstMode",
-    "-dcm": "DistCalkMode",
-    "-cp": "CalkPSNR",
-    "-v": "VerboseLevel",
+    "-qtl": "quant_tab_layout",
+    "-ri": "restart_interval",
+    "-oqc": "opt_quant_coeffs",
+    "-pzc": "process_zero_coeffs",
+    "-oet": "opt_entropy_tables",
+    "-npb": "num_opt_passes_block",
+    "-npp": "num_opt_passes_pic",
+    "-lem": "lambda_est_mode",
+    "-dcm": "dist_calc_mode",
+    "-cp": "calc_psnr",
+    "-v": "verbose_level",
 }
