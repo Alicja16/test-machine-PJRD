@@ -1,5 +1,4 @@
-"""Analiza jednej serii PJRD. Uruchom z katalogu projektu przez python -m src.analysis."""
-import argparse
+"""Analiza logów i delty Bjøntegaarda. Uruchom przez main.py."""
 from pathlib import Path
 
 import numpy as np
@@ -15,6 +14,7 @@ def compare(base, test, column):
     qa = base[column].to_numpy(float)
     qb = test[column].to_numpy(float)
     for values in (a, b, qa, qb):
+        check(len(values) == 4, "Wymagane cztery punkty krzywej RD")
         check(np.isfinite(values).all() and (np.diff(values) > 0).all(),
               f"{column}: wartości muszą być skończone i rosnące")
     check(min(a[0], b[0]) > 0, "BPP musi być dodatnie")
@@ -39,19 +39,20 @@ def calculate_bd(data: pd.DataFrame, channels: bool = False):
     check(ref in encoders and len(encoders) >= 2, "Brak pary do porównania")
     check(data.groupby("encoder").sha256.nunique().eq(1).all(), "Różne kompilacje kodera")
     check(data.quality.nunique() == 4, "Metoda promotora wymaga czterech wartości Q")
+    metrics = ("RGB", "R", "G", "B", "Y") if channels else ("RGB",)
     rgb_rows, channel_rows = [], []
+    data = data.sort_values("quality")
     for (sequence, cf), group in data.groupby(["sequence", "cf"]):
         label = f"{sequence} CF{cf}"
         check(set(group.encoder) == encoders, f"{label}: brak kodera")
         for field in ("width", "height", "fps", "start_frame", "frames"):
             check(group[field].nunique() == 1, f"{label}: różne {field}")
-        curves = {}
-        for name, points in group.groupby("encoder"):
+        curves = {name: points for name, points in group.groupby("encoder")}
+        for name, points in curves.items():
             check(len(points) == points.quality.nunique() == 4, f"{label}, {name}: niepełna krzywa")
-            curves[name] = points.sort_values("quality")
         for name in sorted(encoders - {ref}):
             keys = dict(sequence=sequence, cf=cf, reference=ref, encoder=name)
-            for channel in (("RGB", "R", "G", "B", "Y") if channels else ("RGB",)):
+            for channel in metrics:
                 try:
                     rate, psnr = compare(curves[ref], curves[name], f"psnr_{channel}_db")
                 except ValueError as exc:
@@ -89,20 +90,3 @@ def analyze(folder: Path, expected=None, bd=False, channels=False):
         table.to_csv(folder / filename, na_rep="NA", sep=";", index=False, encoding="utf-8-sig")
         print(f"{filename}: {len(table)} wierszy")
     return outputs
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("folder", type=Path)
-    parser.add_argument("--expected", type=int, help="Oczekiwana liczba zadań")
-    parser.add_argument("--bd", action="store_true", help="Oblicz BD dla PSNR RGB")
-    parser.add_argument("--channels", action="store_true", help="Oblicz też BD dla R, G, B i Y")
-    args = parser.parse_args()
-    analyze(args.folder, args.expected, args.bd, args.channels)
-
-
-if __name__ == "__main__":
-    try:
-        main()
-    except (ValueError, KeyError, OSError) as error:
-        raise SystemExit(f"Błąd: {error}")

@@ -9,7 +9,7 @@ from itertools import product
 from pathlib import Path
 
 from tqdm import tqdm
-from src.parser import parse_job, rgb_psnr
+from src.parser import parse_job
 import config as cfg
 
 
@@ -160,8 +160,7 @@ def run_job(job: Job, digest: str, discard: bool = False) -> bool:
     path = job.test_dir / "job.json"
     save_json(path, result)
     try:
-        row = parse_job(job.test_dir)
-        result["psnr_RGB_db"] = rgb_psnr(job.test_dir, row)
+        result["psnr_RGB_db"] = parse_job(job.test_dir)["psnr_RGB_db"]
     except (ValueError, KeyError, IndexError, TypeError) as error:
         result["error"] = str(error)
         save_json(path, result)

@@ -10,8 +10,14 @@ def check(condition: bool, message: str) -> None:
         raise ValueError(message)
 
 
-def parse_job(folder: Path) -> dict:
-    job = json.loads((folder / "job.json").read_text(encoding="utf-8-sig"))
+def read_json(path):
+    return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def parse_job(folder: Path, job=None) -> dict:
+    """Jeden wiersz summary_rgb.csv na jedno uruchomienie PJRD."""
+    if job is None:
+        job = read_json(folder / "job.json")
     check(job["process_ok"] and job["return_code"] == 0, "Błąd procesu PJRD")
     text = (folder / "log.txt").read_text(encoding="utf-8", errors="replace")
     check(text.rstrip().endswith("END-OF-LOG"), "Niepełny log")
@@ -25,10 +31,7 @@ def parse_job(folder: Path) -> dict:
 
     settings = fields(config)
     metrics = fields(summary)
-    for key, expected in {
-        "Quality": job["quality"], "ChromaFormat": "CF" + str(job["cf"]),
-        "PictureType": "RGB", "CalkPSNR": 1,
-    }.items():
+    for key, expected in {"Quality": job["quality"], "ChromaFormat": "CF" + str(job["cf"]),"PictureType": "RGB", "CalkPSNR": 1,}.items():
         check(settings[key].strip() == str(expected), f"Niezgodne pole {key}")
     check(PureWindowsPath(settings["InputFile"].strip()).name == job["sequence"],
           "Inny plik wejściowy w logu i w job.json")
@@ -55,36 +58,35 @@ def parse_job(folder: Path) -> dict:
                output_bytes=size, bits=bits, bpp=bits/(frames*width*height),
                bitrate_kib_s=rate/1024, bitrate_Mbit_s=rate/1_000_000)
 
-    # Zachowujemy osobno podsumowania kanałów. Nie zakładamy sposobu
-    # uśredniania PSNR po klatkach przez PJRD.
+    # Wyniki pojedynczych kanałów przepisujemy z SUMMARY.
     for channel in ("Y", "Cb", "Cr", "R", "G", "B"):
         value = float(metrics["PSNR-" + channel].split()[0])
         check(math.isfinite(value), f"Niepoprawny PSNR-{channel}")
         row[f"psnr_{channel}_db"] = value
 
     timing = re.search(r"AvgTime\s+Encode\s+([\d.]+)\s+us", summary)
-    check(timing is not None, "Brak czasu Encode, sprawdź -v 3")
+    check(timing is not None, "Brak czasu Encode, sprawdź -v 4")
     row["encode_ms_per_frame"] = float(timing.group(1)) / 1000
     row["process_seconds"] = job["elapsed_seconds"]
     row["sha256"] = job["sha256"]
     for key in ("OptQuantCoeffs", "ProcessZeroCoeffs", "OptEntropyTables",
                 "NumOptPassesBlock", "NumOptPassesPic", "LambdaEstMode", "DistCalkMode"):
         row[key] = settings.get(key, "").strip()
+    row["psnr_RGB_db"] = rgb_psnr(text, row)
     return row
 
 
-def rgb_psnr(folder: Path, row: dict) -> float:
+def rgb_psnr(text: str, row: dict) -> float:
     """Łączny PSNR dla równych wag R,G,B i klatek tej samej wielkości."""
-    text = (folder / "log.txt").read_text(encoding="utf-8", errors="replace")
     frames = re.findall(r"(?m)^\s*Frame\s+(\d+)\s+PSNR\[dB\]:([^\n]+)", text)
     count = row["frames"]
-    check(len(frames) == count, "Potrzebne wyniki każdej klatki. Ustaw verbose_level=4.")
-    numbers = [int(number) for number, _ in frames]
-    check(numbers == list(range(numbers[0], numbers[0] + count)), "Luka lub duplikat klatki")
+    check(len(frames) == count, "Potrzebne wyniki każdej klatki. Ustaw -v 4.")
+    first = int(frames[0][0])
 
     values = {channel: [] for channel in "RGB"}
     sizes = 0
-    for number, line in frames:
+    for expected, (number, line) in enumerate(frames, first):
+        check(int(number) == expected, "Luka lub duplikat klatki")
         size = re.search(r"Size\[B\]\s*=\s*(\d+)", line)
         check(size is not None, f"Brak rozmiaru klatki {number}")
         sizes += int(size.group(1))
@@ -104,8 +106,18 @@ def rgb_psnr(folder: Path, row: dict) -> float:
               f"Sprawdź sposób agregacji PSNR-{channel} w SUMMARY")
 
     # 10^(-PSNR/10) = MSE / MAX^2. Wspólny MAX skraca się we wzorze.
-    errors = [10 ** (-db / 10) for samples in values.values() for db in samples]
-    return -10 * math.log10(math.fsum(errors) / (3 * count))
+    errors = []
+
+    for i in range(count):
+        error_r = 10 ** (-values["R"][i] / 10)
+        error_g = 10 ** (-values["G"][i] / 10)
+        error_b = 10 ** (-values["B"][i] / 10)
+
+        errors.append(error_r + error_g + error_b)
+
+    mean_error = math.fsum(errors) / (3 * count)
+
+    return -10 * math.log10(mean_error)
 
 
 def parse_series(folder: Path, expected: int | None = None) -> list[dict]:
@@ -114,11 +126,11 @@ def parse_series(folder: Path, expected: int | None = None) -> list[dict]:
     manifest = folder / "manifest.json"
     commands = None
     if manifest.is_file():
-        plan = json.loads(manifest.read_text(encoding="utf-8-sig"))
+        plan = read_json(manifest)
         commands = {tuple(cmd) for cmd in plan["commands"]}
         check(len(commands) == len(plan["commands"]), "Powtórzona komenda w manifeście")
         if expected is not None:
-            check(expected == len(commands), "Liczba zadań w manifeście różni się od --expected")
+            check(expected == len(commands), "Liczba zadań w manifeście różni się od planu")
         expected = len(commands)
 
     folders = sorted({p.parent for pattern in ("job.json", "log.txt")
@@ -131,15 +143,14 @@ def parse_series(folder: Path, expected: int | None = None) -> list[dict]:
     seen = set()
     for path in folders:
         try:
+            job = read_json(path / "job.json")
             if commands is not None:
-                job = json.loads((path / "job.json").read_text(encoding="utf-8-sig"))
                 command = tuple(job["command"])
                 check(command in commands, "Nieznane lub powtórzone zadanie")
                 commands.remove(command)
                 check(job.get("verified") is True, "Nieukończona weryfikacja. Wznów serię.")
                 check(job["sha256"] == plan["encoders"][job["encoder"]], "Niezgodna wersja EXE")
-            row = parse_job(path)
-            row["psnr_RGB_db"] = rgb_psnr(path, row)
+            row = parse_job(path, job)
             key = tuple(row[k] for k in ("sequence", "encoder", "cf", "quality"))
             check(key not in seen, f"Powtórzony punkt {key}")
             seen.add(key)
