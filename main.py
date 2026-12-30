@@ -1,7 +1,6 @@
 """PJRD — domyślnie wykonuje pełną serię, analizę i raporty. Podgląd: --plan."""
 import argparse
 import subprocess
-import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -30,90 +29,83 @@ def options():
     return args
 
 
-def finish(root, args, pilot=False, expected=None):
-    """Pracuj zawsze na jawnie wybranej serii, niezależnie od dat pozostałych katalogów."""
-    if not args.from_csv:
-        print("Analiza logów", flush=True)
-        analyze(root, expected=expected, bd=not pilot, channels=not (pilot or args.rgb_only))
-    if pilot:
-        print("Pilot zakończony. Jeden punkt Q wystarcza do kontroli, ale nie do BD.")
-        return
-    print("Generowanie raportów", flush=True)
-    generate_reports(root, channels=not args.rgb_only, excel=not args.no_excel)
-    print(f"Gotowe: {root}", flush=True)
-
-
-def main():
-    args = options()
-    if args.report or args.from_csv:
-        root = (args.report or args.from_csv).resolve()
-        if not root.is_dir():
-            raise ValueError(f"Brak katalogu: {root}")
-        if (root / ".running").exists():
-            raise ValueError("Seria jest zajęta. Zaczekaj na jej zakończenie.")
-        manifest = root / "manifest.json"
-        pilot = bool(args.report and manifest.is_file() and runner.read_json(manifest)["pilot"])
-        finish(root, args, pilot)
-        return 0
-
+def prepare(root, pilot, preview):
+    """Sprawdź dane i zbuduj listę komend bez zapisywania wyników."""
     runner.validate_config()
-    if args.resume:
-        root = args.resume.resolve()
-        saved = runner.read_json(root / "manifest.json")
-        pilot = saved["pilot"]
-    else:
-        pilot = args.pilot
-        label = "pilot" if pilot else "series"
-        root = (cfg.RESULTS_DIR / f"{label}_{datetime.now():%Y%m%d_%H%M%S_%f}").resolve()
-
     jobs = runner.build_jobs(root, pilot)
     folders = {job.test_dir.resolve() for job in jobs}
     if len(folders) != len(jobs) or any(root not in p.parents for p in folders):
         raise ValueError("Kolizja katalogów lub ścieżka poza katalogiem serii.")
-    frames = len(jobs) * cfg.NUMBER_OF_FRAMES
-    print(f"Zadania: {len(jobs)}, łącznie klatek: {frames}")
-    if args.plan:
+    print(f"Zadania: {len(jobs)}, łącznie klatek: {len(jobs) * cfg.NUMBER_OF_FRAMES}")
+    if preview:
         for job in jobs[:len(cfg.ENCODERS)]:
             print(subprocess.list2cmdline(job.command))
         print("Tylko plan. Nie uruchomiono kodowania.")
-        return 0
-
-    if not pilot and (len(cfg.ENCODERS) < 2 or len(cfg.QUALITIES) != 4
-                      or set(cfg.CHROMA_FORMATS) != {"444", "422", "420"}):
+    elif not pilot and (len(cfg.ENCODERS) < 2 or len(cfg.QUALITIES) != 4
+                        or set(cfg.CHROMA_FORMATS) != {"444", "422", "420"}):
         raise ValueError("Pełny raport wymaga minimum 2 koderów, 4 Q oraz CF444, CF422 i CF420.")
+    return jobs
 
-    plan = runner.manifest(jobs, pilot)
-    if args.resume:
-        if plan != saved:
-            raise ValueError("Zmieniono parametry, kodery lub dane. Przywróć ustawienia albo utwórz nową serię.")
-    else:
+
+def main():
+    args = options()
+    existing = args.resume or args.report or args.from_csv
+    label = "pilot" if args.pilot else "series"
+    root = existing or cfg.RESULTS_DIR / f"{label}_{datetime.now():%Y%m%d_%H%M%S_%f}"
+    root = root.resolve()
+    if existing and not root.is_dir():
+        raise ValueError(f"Brak katalogu: {root}")
+
+    manifest = root / "manifest.json"
+    saved = None
+    if args.resume or (args.report and manifest.is_file()):
+        saved = runner.read_json(manifest)
+    pilot = saved["pilot"] if saved is not None else args.pilot
+    jobs = None
+    if not (args.report or args.from_csv):
+        jobs = prepare(root, pilot, args.plan)
+        if args.plan:
+            return
+
+    if not existing:
         root.mkdir(parents=True, exist_ok=False)
-        runner.save_json(root / "manifest.json", plan)
-
     lock = root / ".running"
     try:
         lock.touch(exist_ok=False)
     except FileExistsError:
         raise ValueError(f"Seria jest zajęta. Sprawdź {lock}") from None
     try:
-        status = runner.execute(root, jobs, plan, args.discard_mjpeg)
-        if status:
-            flags = "".join(f" --{key}" for key, active in [
-                ("rgb-only", args.rgb_only), ("no-excel", args.no_excel),
-                ("discard-mjpeg", args.discard_mjpeg)] if active)
-            print(f'Wznowienie z analizą i raportami: python main.py --resume "{root}"{flags}')
-            return status
-        finish(root, args, pilot, len(jobs))
-        return 0
+        if jobs:
+            plan = runner.manifest(jobs, pilot)
+            if args.resume and plan != saved:
+                raise ValueError("Zmieniono parametry, kodery lub dane. Przywróć ustawienia serii.")
+            if not args.resume:
+                runner.save_json(manifest, plan)
+            status = runner.execute(root, jobs, plan, args.discard_mjpeg)
+            if status:
+                flags = ["--" + key.replace("_", "-") for key in ("rgb_only", "no_excel", "discard_mjpeg")
+                         if getattr(args, key)]
+                print(subprocess.list2cmdline(["python", "main.py", "--resume", str(root), *flags]))
+                raise SystemExit(status)
+
+        channels = not (pilot or args.rgb_only)
+        if not args.from_csv:
+            print("Analiza logów", flush=True)
+            analyze(root, expected=len(jobs) if jobs else None, bd=not pilot, channels=channels)
+        if pilot:
+            print("Pilot zakończony. Jeden punkt Q wystarcza do kontroli, ale nie do BD.")
+            return
+        print("Generowanie raportów", flush=True)
+        generate_reports(root, channels=channels, excel=not args.no_excel)
+        print(f"Gotowe: {root}")
     finally:
         lock.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
     try:
-        raise SystemExit(main())
+        main()
     except KeyboardInterrupt:
         raise SystemExit(130)
     except (OSError, ValueError, KeyError) as error:
-        print(f"Błąd: {error}", file=sys.stderr)
-        raise SystemExit(1)
+        raise SystemExit(f"Błąd: {error}")
