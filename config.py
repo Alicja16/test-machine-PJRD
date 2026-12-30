@@ -1,6 +1,6 @@
 """Konfiguracja eksperymentów PJRD."""
 from pathlib import Path
-from models import FileParams, JPEGParams, PJRDEncoder
+from src.models import FileParams, JPEGParams, PJRDEncoder
 
 PROJECT_DIR = Path(__file__).resolve().parent
 TO_TEST_DIR = PROJECT_DIR / "data_examples"

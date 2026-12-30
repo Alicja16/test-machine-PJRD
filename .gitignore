@@ -1,7 +1,27 @@
-/.vs
-/.vscode
-/.venv
-/results
-/to_test
-/__pycache__
-/data_examples
+# IDE
+.vs/
+.vscode/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Input data
+/data_examples/
+/to_test/
+*.rgb
+*.yuv
+
+# Experiment results
+/results/
+*.mjpeg
+
+# Temporary Excel files
+~$*.xlsx
+
+# Operating system
+Thumbs.db
+.DS_Store

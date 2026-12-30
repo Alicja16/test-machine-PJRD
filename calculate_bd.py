@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from xBjontegaardMetric import xBjontegaardMetric as BD
+from metrics.xBjontegaardMetric import xBjontegaardMetric as BD
 
 
 def check(condition, message):

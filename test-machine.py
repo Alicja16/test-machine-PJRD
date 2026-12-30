@@ -12,7 +12,7 @@ from datetime import datetime
 from itertools import product
 from pathlib import Path
 import config as cfg
-from models import FILE_PARAMS_MAP, JPEG_PARAMS_MAP, TestJob
+from src.models import FILE_PARAMS_MAP, JPEG_PARAMS_MAP, TestJob
 
 
 def params_to_args(params, mapping: dict[str, str]) -> list[str]:

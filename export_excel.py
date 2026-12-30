@@ -7,7 +7,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 from report_rgb import load, FORMATS
 
-TEMPLATE = Path(__file__).with_name("PJRD_RGB.xlsx")
+TEMPLATE = Path(__file__).resolve().parent / "templates" / "PJRD_RGB.xlsx"
 NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 ET.register_namespace("x", NS[1:-1])
 
