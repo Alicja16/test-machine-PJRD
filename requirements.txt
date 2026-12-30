@@ -3,3 +3,4 @@ pillow
 pytest
 pandas
 numpy
+tqdm
