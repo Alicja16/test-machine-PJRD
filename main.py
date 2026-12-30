@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 
 import config as cfg
-from src import test_machine as runner
+from src import runner
 from src.analysis import analyze
 from src.reports import generate_reports
 
@@ -57,8 +57,6 @@ def main():
         return 0
 
     runner.validate_config()
-    if cfg.JPEG_PARAMS.verbose_level < 4 or not cfg.JPEG_PARAMS.calc_psnr:
-        raise ValueError("Ustaw verbose_level=4 oraz calc_psnr=True w config.py.")
     if args.resume:
         root = args.resume.resolve()
         saved = runner.read_json(root / "manifest.json")
@@ -72,7 +70,7 @@ def main():
     folders = {job.test_dir.resolve() for job in jobs}
     if len(folders) != len(jobs) or any(root not in p.parents for p in folders):
         raise ValueError("Kolizja katalogów lub ścieżka poza katalogiem serii.")
-    frames = sum(cfg.FILES[j.file_name].number_of_frames or 1 for j in jobs)
+    frames = len(jobs) * cfg.NUMBER_OF_FRAMES
     print(f"Zadania: {len(jobs)}, łącznie klatek: {frames}")
     if args.plan:
         for job in jobs[:len(cfg.ENCODERS)]:
