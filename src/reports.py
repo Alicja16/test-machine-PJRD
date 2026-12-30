@@ -1,5 +1,4 @@
-"""Raporty z gotowych CSV. Uruchom przez python -m src.reports KATALOG --channels."""
-import argparse
+"""Raporty z pomiarów i delt BD. Uruchom przez python main.py --from-csv KATALOG."""
 import math
 from pathlib import Path
 from xml.etree import ElementTree as ET
@@ -30,9 +29,9 @@ def load(folder):
         raise ValueError("Brakuje punktów RD lub formatów chromy.")
     if bd.duplicated(KEYS).any() or set(bd.set_index(KEYS).index) != {k for k in expected if k[2] != ref}:
         raise ValueError("Niezgodne pary koderów w plikach CSV.")
-    for field in ("start_frame", "frames", "width", "height", "fps"):
-        if not data.groupby("sequence")[field].nunique().eq(1).all():
-            raise ValueError(f"Niespójne dane: {field}")
+    fields = ["start_frame", "frames", "width", "height", "fps"]
+    if data.groupby("sequence")[fields].nunique().ne(1).any().any():
+        raise ValueError("Niespójny zakres klatek, rozdzielczość lub FPS.")
     return data, bd, ref
 
 
@@ -124,6 +123,15 @@ def table_rows(group, channel):
     return rows
 
 
+def save_page(pdf, fig, png=None):
+    try:
+        pdf.savefig(fig)
+        if png is not None:
+            fig.savefig(png, dpi=160)
+    finally:
+        plt.close(fig)
+
+
 def generate_reports(folder, channels=False, excel=True):
     folder = Path(folder).resolve()
     print(f"Katalog raportów: {folder}")
@@ -138,30 +146,27 @@ def generate_reports(folder, channels=False, excel=True):
         for ch in ("R","G","B","Y"):
             sub = components[components.channel==ch]
             if sub.duplicated(KEYS).any() or set(sub.set_index(KEYS).index)!=set(bd.set_index(KEYS).index):
-                raise ValueError(f"Niekompletne wyniki {ch}. Uruchom src.analysis z --channels.")
+                raise ValueError(f"Niekompletne wyniki {ch}. Uruchom python main.py --report KATALOG.")
             sets[ch] = sub
     for channel, values in sets.items():
         labels = ["sequence","reference","encoder"]
         for cf in FORMATS:
             labels.extend([f"{cf}_bd_rate_{channel}_pct", f"{cf}_bd_psnr_{channel}_db"])
         output = []
-        filename = "report_rgb.pdf" if channel=="RGB" else f"report_{channel}.pdf"
+        suffix = "rgb" if channel == "RGB" else channel
+        filename = f"report_{suffix}.pdf"
         with PdfPages(folder/filename) as pdf:
             for test, group in values.groupby("encoder"):
                 rows = table_rows(group, channel)
                 output.extend([[r[0],ref,test,*r[1:]] for r in rows])
                 for i in range(0,len(rows),10):
                     fig = summary_page(rows[i:i+10],ref,test,channel,frames,qs)
-                    pdf.savefig(fig)
-                    plt.close(fig)
+                    save_page(pdf, fig)
                 if channel=="RGB":
                     for sequence, block in group.groupby("sequence"):
                         points = data[data.sequence == sequence]
                         fig = page(points, block.set_index("cf"),ref,test)
-                        pdf.savefig(fig)
-                        fig.savefig(folder/f"{Path(sequence).stem}_{test}_RGB.png",dpi=160)
-                        plt.close(fig)
-        suffix = "rgb" if channel=="RGB" else channel
+                        save_page(pdf, fig, folder / f"{Path(sequence).stem}_{test}_RGB.png")
         pd.DataFrame(output,columns=labels).to_csv(folder/f"table_{suffix}.csv",sep=";",index=False,
                                                     encoding="utf-8-sig",na_rep="N/D")
         print(filename)
@@ -173,19 +178,3 @@ def generate_reports(folder, channels=False, excel=True):
             export_excel(folder,data,bd,ref)
         else:
             print("Pominięto Excel. Szablon wymaga 8 sekwencji.")
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("folder", type=Path)
-    parser.add_argument("--channels", action="store_true", help="Dodatkowe tabele R, G, B, Y i wykresy R, G, B")
-    parser.add_argument("--no-excel", action="store_true", help="Pomiń szablon XLSX")
-    args = parser.parse_args()
-    generate_reports(args.folder, args.channels, not args.no_excel)
-
-
-if __name__=="__main__":
-    try:
-        main()
-    except (ValueError, KeyError, OSError) as exc:
-        raise SystemExit(f"Błąd: {exc}")
